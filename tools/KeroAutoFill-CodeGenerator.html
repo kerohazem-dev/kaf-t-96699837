@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مولّد أكواد Kero AutoFill</title>
+<style>body{background:#0d1220;color:#e8ecf4;font:15px/1.6 system-ui,Tahoma,sans-serif;max-width:640px;margin:20px auto;padding:0 14px}h1{font-size:20px}.c{background:#151c2e;border:1px solid #2a3558;border-radius:14px;padding:14px;margin:12px 0}label{display:block;margin:8px 0 4px;color:#93a4c8}input,select{width:100%;background:#0b101c;color:#e8ecf4;border:1px solid #2a3558;border-radius:8px;padding:9px;font:inherit;box-sizing:border-box}button{background:#ff6a00;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer;margin-top:10px}pre{white-space:pre-wrap;word-break:break-all;direction:ltr;background:#0b101c;border:1px solid #2a3558;border-radius:8px;padding:10px;font-size:13px}.ok{color:#6ee59b}.bad{color:#ff8f8f}small{color:#93a4c8}</style></head><body>
+<h1>🔑 مولّد أكواد تفعيل Kero AutoFill</h1>
+<div class="c"><small>الأداة دي شغالة على جهازك بدون إنترنت ومفيش حاجة بتتبعت. مفتاح التوليد بيفضل في الصفحة بس (متحفظش).</small>
+<label>مفتاح التوليد (الـ seed اللي حفظته)</label><input id="seed" type="password" autocomplete="off"><div id="chk"></div></div>
+<div class="c"><label>المدة</label><select id="days"><option value="1">ساعة واحدة</option><option value="6">6 ساعات</option><option value="24">يوم</option><option value="72">3 أيام</option><option value="168" selected>7 أيام</option><option value="336">14 يوم</option><option value="720">30 يوم</option><option value="2160">90 يوم</option><option value="8760">سنة</option><option value="life">مدى الحياة (بدون انتهاء)</option><option value="x">مخصص (بالساعات)…</option></select>
+<input id="cd" type="number" min="1" max="100000" placeholder="عدد الساعات" style="display:none;margin-top:6px">
+<label>مهلة استخدام الكود بعد التوليد (أيام، 0 = بدون مهلة)</label><input id="rb" type="number" min="0" max="3650" value="30">
+<label>عدد الأكواد</label><input id="n" type="number" min="1" max="100" value="1">
+<button id="go">توليد</button></div>
+<pre id="out" hidden></pre><button id="cp" hidden>نسخ الكل</button>
+<script>
+const PUB='u6waf5hiPBeQ9p2Gs94ufGj78R7w4BsZ3V9SjRDbcWA';
+const EPOCH=Date.UTC(2026,0,1),A='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const $=id=>document.getElementById(id);
+const b64u=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+function b32enc(u){let bits=0,v=0,o='';for(const b of u){v=(v<<8)|b;bits+=8;while(bits>=5){bits-=5;o+=A[(v>>bits)&31];v&=(1<<bits)-1}}if(bits)o+=A[(v<<(5-bits))&31];return o}
+async function key(seed){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(seed.trim())));
+ const pk=new Uint8Array([0x30,0x2e,0x02,0x01,0x00,0x30,0x05,0x06,0x03,0x2b,0x65,0x70,0x04,0x22,0x04,0x20,...h]);
+ const k=await crypto.subtle.importKey('pkcs8',pk,{name:'Ed25519'},true,['sign']);const j=await crypto.subtle.exportKey('jwk',k);return{k,x:j.x}}
+async function make(k,hrs,rbDays){const id=crypto.getRandomValues(new Uint8Array(4));const rb=rbDays?Math.floor((Date.now()-EPOCH)/86400000)+rbDays:0;
+ const msg=new Uint8Array([1,...id,(hrs>>>24)&255,(hrs>>>16)&255,(hrs>>>8)&255,hrs&255,rb>>8,rb&255]);
+ const sig=new Uint8Array(await crypto.subtle.sign({name:'Ed25519'},k,new Uint8Array([75,65,70,49,...msg])));
+ const all=new Uint8Array(75);all.set(msg);all.set(sig,11);return 'KAF1-'+b32enc(all).match(/.{1,6}/g).join('-')}
+$('days').onchange=()=>{$('cd').style.display=$('days').value==='x'?'block':'none'};
+$('seed').oninput=async()=>{if(!$('seed').value.trim()){$('chk').textContent='';return}try{const {x}=await key($('seed').value);$('chk').innerHTML=x===PUB?'<span class="ok">✓ المفتاح مطابق للإضافة</span>':'<span class="bad">✗ المفتاح غلط: الأكواد مش هتشتغل</span>'}catch(e){$('chk').innerHTML='<span class="bad">المتصفح لا يدعم Ed25519 (استخدم كروم حديث)</span>'}};
+$('go').onclick=async()=>{try{const {k,x}=await key($('seed').value);if(x!==PUB){alert('المفتاح غلط');return}
+ let d=$('days').value==='life'?4294967295:$('days').value==='x'?+$('cd').value:+$('days').value;if(!(d>=1&&d<=100000||d===4294967295)){alert('مدة غير صحيحة');return}
+ const out=[];for(let i=0;i<Math.min(100,Math.max(1,+$('n').value||1));i++)out.push(await make(k,d,+$('rb').value||0));
+ $('out').hidden=false;$('cp').hidden=false;$('out').textContent=out.join('\n\n')}catch(e){alert('خطأ: '+e.message)}};
+$('cp').onclick=()=>{navigator.clipboard.writeText($('out').textContent);$('cp').textContent='اتنسخ ✓'};
+</script></body></html>
